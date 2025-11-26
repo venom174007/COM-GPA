@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>COMSATS GPA Calculator</title>
+
+<!-- html2canvas -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+/* Base Theme (Pro Dark Mode) */
+body {
+    background:#000000;
+    color:white;
+    font-family:'Roboto', Arial, sans-serif;
+    margin:0;
+    padding:0;
+    -webkit-text-size-adjust:100%;
+}
+
+/* Main Container */
+.container {
+    width:95%;
+    max-width:500px; /* mobile friendly width */
+    margin:auto;
+    margin-top:15px;
+    background:#0d0f14;
+    padding:15px;
+    border-radius:12px;
+    box-shadow:0 0 20px rgba(0,255,255,0.1);
+}
+
+/* Heading */
+h2 {
+    text-align:center;
+    color:#00c8ff;
+    margin-top:5px;
+    font-size:22px;
+}
+
+/* Inputs */
+input {
+    width:100%;
+    padding:10px;
+    background:#13171f;
+    border:1px solid #1f2532;
+    border-radius:8px;
+    color:white;
+    margin:5px 0;
+    font-size:16px;
+    outline:none;
+}
+input:focus {
+    border-color:#00c8ff;
+}
+
+/* Table */
+table {
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+    display:block; /* scrollable on mobile */
+    overflow-x:auto;
+}
+th, td {
+    border:1px solid #1e2430;
+    padding:10px;
+    text-align:center;
+    white-space:nowrap;
+}
+th {
+    background:#131720;
+    color:#00c8ff;
+    font-weight:600;
+}
+
+/* Buttons */
+.btn {
+    padding:12px 16px;
+    background:#00c8ff;
+    border:none;
+    border-radius:10px;
+    color:black;
+    font-weight:600;
+    cursor:pointer;
+    margin:5px 2px;
+    font-size:15px;
+    box-shadow:0 4px 0 #0093b7;
+    transition:0.2s;
+    width:48%; /* buttons side by side */
+}
+.btn:active {
+    transform:translateY(3px);
+    box-shadow:0 1px 0 #0093b7;
+}
+
+/* Circle Chart */
+#circleArea {
+    margin:auto;
+    margin-top:20px;
+    width:200px;
+    height:200px;
+}
+
+/* Mobile Responsive */
+@media (max-width:480px) {
+    h2 { font-size:20px; }
+    input { font-size:15px; padding:8px; }
+    th, td { font-size:13px; padding:6px; }
+    .btn { width:100%; margin-top:6px; }
+    #circleArea { width:180px; height:180px; }
+    canvas { width:180px !important; height:180px !important; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="captureArea">
+    <h2>COMSATS GPA Calculator</h2>
+
+    <!-- SUBJECT TABLE -->
+    <table id="subjectTable">
+        <tr>
+            <th>Course Name</th>
+            <th>Marks</th>
+            <th>Credit Hours</th>
+            <th>Action</th>
+        </tr>
+    </table>
+
+    <div style="text-align:center; margin-top:10px;">
+        <button class="btn" onclick="addRow()">Add Subject</button>
+        <button class="btn" onclick="calculateGPA()">Calculate GPA</button>
+    </div>
+
+    <div id="resultBox"></div>
+
+    <!-- Circle Graph -->
+    <div id="circleArea">
+        <canvas id="circleChart" width="200" height="200"></canvas>
+    </div>
+
+    <div style="text-align:center; margin-top:15px;">
+        <button class="btn" onclick="downloadPDF()">Download PDF</button>
+        <button class="btn" onclick="downloadPNG()">Download Image</button>
+        <button class="btn" onclick="window.print()">Print Result</button>
+    </div>
+</div>
+
+<script>
+let table = document.getElementById("subjectTable");
+for(let i=0;i<4;i++) addRow();
+
+/* Add Row */
+function addRow(){
+    let row = table.insertRow();
+    row.innerHTML = `
+        <td><input placeholder="Course Name"></td>
+        <td><input type="number" placeholder="Marks" inputmode="numeric"></td>
+        <td><input type="number" placeholder="Credit Hrs" inputmode="numeric"></td>
+        <td><button class="btn" onclick="deleteRow(this)">Delete</button></td>
+    `;
+}
+function deleteRow(btn){ btn.parentNode.parentNode.remove(); }
+
+/* GPA Formula */
+function getGP(m){
+    if(m>=85) return 4.0;
+    if(m>=80) return 3.67;
+    if(m>=75) return 3.33;
+    if(m>=71) return 3.00;
+    if(m>=68) return 2.67;
+    if(m>=64) return 2.33;
+    if(m>=61) return 2.00;
+    if(m>=58) return 1.67;
+    if(m>=55) return 1.33;
+    if(m>=50) return 1.00;
+    return 0.00;
+}
+function getGrade(m){
+    if(m>=85) return "A";
+    if(m>=80) return "A-";
+    if(m>=75) return "B+";
+    if(m>=71) return "B";
+    if(m>=68) return "B-";
+    if(m>=64) return "C+";
+    if(m>=61) return "C";
+    if(m>=58) return "C-";
+    if(m>=55) return "D+";
+    if(m>=50) return "D";
+    return "F";
+}
+
+/* Calculate GPA */
+function calculateGPA(){
+    let rows = table.rows;
+    let html = `<h3 style="color:#00c8ff;">Complete Result</h3><table><tr>
+        <th>Course</th><th>Marks</th><th>Grade</th><th>GP</th><th>CrHr</th></tr>`;
+    let totalQ=0,totalCr=0;
+    for(let i=1;i<rows.length;i++){
+        let c=rows[i].cells[0].children[0].value||"Course "+i;
+        let m=parseFloat(rows[i].cells[1].children[0].value);
+        let cr=parseFloat(rows[i].cells[2].children[0].value);
+        if(isNaN(m)||isNaN(cr)){ alert("Fill all fields"); return; }
+        let gp=getGP(m),grade=getGrade(m);
+        totalQ+=gp*cr; totalCr+=cr;
+        html+=`<tr>
+            <td>${c}</td><td>${m}</td><td>${grade}</td><td>${gp.toFixed(2)}</td><td>${cr}</td>
+        </tr>`;
+    }
+    let gpa=(totalQ/totalCr).toFixed(2);
+    html+=`</table><h2 style="color:#00ffcc;">Overall GPA: ${gpa}</h2>`;
+    document.getElementById("resultBox").innerHTML=html;
+    drawCircle(gpa);
+}
+
+/* Circle Chart */
+function drawCircle(gpa){
+    let canvas=document.getElementById("circleChart");
+    let ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    let color="#ff4d4d";
+    if(gpa>=3.5) color="#00ff99";
+    else if(gpa>=3) color="#ffff66";
+    else if(gpa>=2) color="#ffa500";
+
+    ctx.beginPath();
+    ctx.arc(canvas.width/2,canvas.height/2,canvas.width/2-10,0,2*Math.PI);
+    ctx.fillStyle="#131720";
+    ctx.fill();
+
+    let end=(gpa/4)*2*Math.PI-Math.PI/2;
+    ctx.beginPath();
+    ctx.arc(canvas.width/2,canvas.height/2,canvas.width/2-10,-Math.PI/2,end);
+    ctx.lineWidth=15;
+    ctx.strokeStyle=color;
+    ctx.stroke();
+
+    ctx.fillStyle="#fff";
+    ctx.font="18px Roboto";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText("GPA "+gpa,canvas.width/2,canvas.height/2);
+}
+
+/* PDF */
+async function downloadPDF(){
+    const { jsPDF } = window.jspdf;
+    const pdf=new jsPDF("p","mm","a4");
+    await html2canvas(document.getElementById("captureArea")).then(canvas=>{
+        let img=canvas.toDataURL("image/png");
+        pdf.addImage(img,"PNG",5,5,200,0);
+    });
+    pdf.save("GPA_Result.pdf");
+}
+
+/* PNG */
+function downloadPNG(){
+    html2canvas(document.getElementById("captureArea")).then(canvas=>{
+        let a=document.createElement("a");
+        a.download="GPA_Result.png";
+        a.href=canvas.toDataURL();
+        a.click();
+    });
+}
+</script>
+
+</body>
+</html>
